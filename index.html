@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
   <head>
@@ -14,6 +15,10 @@
     <title>Saturn</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- PrismJS Theme for Code Highlighting -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet" />
+
     <script>
       tailwind.config = {
         darkMode: 'class',
@@ -21,6 +26,7 @@
           extend: {
             fontFamily: {
               sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+              mono: ['SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'Liberation Mono', 'Courier New', 'monospace'],
             },
             colors: {
               zen: {
@@ -139,6 +145,54 @@
         --accent-color: #ef4444;
         --text-color: #0f172a;
         --muted-color: #64748b;
+      }
+
+      /* Liquid Glass Mode Style */
+      html.liquid-glass body {
+         background: radial-gradient(circle at 50% 50%, #1e1b4b, #312e81, #0f172a);
+         background-size: 400% 400%;
+         animation: liquidGradient 20s ease infinite;
+      }
+      
+      @keyframes liquidGradient {
+        0% { background-position: 0% 50%; }
+        50% { background-position: 100% 50%; }
+        100% { background-position: 0% 50%; }
+      }
+
+      html.liquid-glass {
+        --bg-color: rgba(0, 0, 0, 0.2); 
+        --surface-color: rgba(255, 255, 255, 0.1);
+        --border-color: rgba(255, 255, 255, 0.2);
+        --text-color: #ffffff;
+        --muted-color: rgba(255, 255, 255, 0.7);
+        --accent-color: rgba(255, 255, 255, 0.9);
+      }
+      
+      /* Apply the specific glass-button style to general buttons/surfaces in liquid mode */
+      html.liquid-glass .bg-zen-surface,
+      html.liquid-glass button:not(.bg-zen-accent):not(.bg-red-600):not(.bg-transparent),
+      html.liquid-glass input,
+      html.liquid-glass textarea,
+      html.liquid-glass .glass-panel {
+        backdrop-filter: blur(12px) saturate(180%);
+        -webkit-backdrop-filter: blur(12px) saturate(180%);
+        background: rgba(255, 255, 255, 0.15) !important;
+        border-radius: 16px;
+        border: 1px solid rgba(255, 255, 255, 0.25) !important;
+        color: white;
+      }
+
+      html.liquid-glass .bg-zen-bg {
+          background: transparent !important;
+          border: none !important;
+      }
+      
+      /* Override specifically for liquid glass interactions */
+      html.liquid-glass button:hover {
+          background: rgba(255, 255, 255, 0.25) !important;
+          border-color: rgba(255, 255, 255, 0.35) !important;
+          transform: translateY(-1px);
       }
 
       html, body {
@@ -266,11 +320,14 @@
       .app-no-drag { -webkit-app-region: no-drag; }
 
       /* Scrollbars */
-      ::-webkit-scrollbar { width: 4px; height: 4px; }
+      ::-webkit-scrollbar { width: 6px; height: 6px; }
       ::-webkit-scrollbar-track { background: transparent; }
       ::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 10px; }
       ::-webkit-scrollbar-thumb:hover { background: var(--accent-color); }
       
+      .no-scrollbar::-webkit-scrollbar { display: none; }
+      .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
       /* Shadow Utilities */
       .shadow-glow { box-shadow: 0 0 20px -5px var(--accent-color); }
       .shadow-deep { box-shadow: 0 10px 50px -10px rgba(0,0,0,0.8); }
@@ -297,5 +354,13 @@
         navigator.serviceWorker.register('./sw.js').catch(() => {});
       }
     </script>
+    <!-- Syntax Highlighting Script -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-css.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-json.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-python.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js"></script>
   </body>
 </html>

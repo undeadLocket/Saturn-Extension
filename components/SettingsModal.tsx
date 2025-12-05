@@ -1,6 +1,6 @@
 
 import React, { useRef, useState } from 'react';
-import { X, Shield, Globe, PaintBucket, Droplet, Sun, Upload, Image as ImageIcon, Smartphone, Box, Rocket, Sparkles, Download, FileText, Video, Puzzle, Trash2, Plus, User, Link, Monitor } from 'lucide-react';
+import { X, Shield, Globe, PaintBucket, Droplet, Sun, Upload, Image as ImageIcon, Smartphone, Box, Rocket, Sparkles, Download, FileText, Video, Puzzle, Trash2, Plus, User, Link, Monitor, Key, ExternalLink, Check, Sidebar as SidebarIcon, Droplets } from 'lucide-react';
 import { Theme, DownloadItem, UserProfile, Extension, CustomShortcut } from '../types';
 
 interface SettingsModalProps {
@@ -29,6 +29,14 @@ interface SettingsModalProps {
   // Shortcuts
   onAddCustomShortcut: (s: CustomShortcut) => void;
   onDeleteCustomShortcut: (id: string) => void;
+
+  // Sidebar Visibility
+  isSidebarVisible?: boolean;
+  toggleSidebarVisibility?: () => void;
+  
+  // Liquid Glass
+  isLiquidGlass?: boolean;
+  onToggleLiquidGlass?: () => void;
 }
 
 const SettingsModal: React.FC<SettingsModalProps> = ({ 
@@ -36,11 +44,16 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
   customBackdrop, setCustomBackdrop, enabledSidebarApps, toggleSidebarApp,
   currentUser, users, onSwitchUser, onAddUser, downloads, availableExtensions,
   onToggleExtension, onCreateExtension, onDeleteExtension,
-  onAddCustomShortcut, onDeleteCustomShortcut
+  onAddCustomShortcut, onDeleteCustomShortcut,
+  isSidebarVisible, toggleSidebarVisibility,
+  isLiquidGlass, onToggleLiquidGlass
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [activeTab, setActiveTab] = useState<'general' | 'extensions' | 'downloads' | 'user'>('general');
   
+  // API Key State
+  const [apiKey, setApiKey] = useState(() => localStorage.getItem('gemini_api_key') || '');
+
   // State for creating extension
   const [isCreatingExt, setIsCreatingExt] = useState(false);
   const [newExtName, setNewExtName] = useState('');
@@ -59,6 +72,11 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
   const [isAddingShortcut, setIsAddingShortcut] = useState(false);
 
   if (!isOpen) return null;
+
+  const handleSaveKey = (val: string) => {
+      setApiKey(val);
+      localStorage.setItem('gemini_api_key', val);
+  };
 
   const handleBackdropUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -132,6 +150,14 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
       }
   };
 
+  // Determine appropriate text color for active tabs based on theme
+  const getActiveTextColor = () => {
+      if (theme === 'blackbox' || theme === 'glass' || theme === 'galaxy') {
+          return 'text-zen-bg'; // Dark text for light/bright accents
+      }
+      return 'text-white'; // White text for standard/dark accents
+  };
+
   return (
     <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-[100] flex items-center justify-center p-4 animate-fade-in">
       <div className="bg-zen-bg w-full max-w-4xl h-[80vh] rounded-3xl border border-zen-border shadow-deep flex overflow-hidden scale-100 animate-scale-in">
@@ -152,7 +178,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
                     <button 
                         key={tab.id}
                         onClick={() => setActiveTab(tab.id as any)}
-                        className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-colors ${activeTab === tab.id ? 'bg-zen-accent text-white shadow-lg' : 'text-zen-muted hover:text-zen-text hover:bg-zen-surface'}`}
+                        className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-colors ${activeTab === tab.id ? `bg-zen-accent shadow-lg ${getActiveTextColor()}` : 'text-zen-muted hover:text-zen-text hover:bg-zen-surface'}`}
                     >
                         {tab.icon}
                         {tab.label}
@@ -186,10 +212,50 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
                 {/* TAB: GENERAL */}
                 {activeTab === 'general' && (
                     <div className="space-y-10 max-w-2xl">
+                        
+                        {/* Sidebar Visibility */}
+                        {toggleSidebarVisibility && isSidebarVisible !== undefined && !isSidebarVisible && (
+                             <div className="p-5 rounded-2xl bg-zen-surface border border-zen-accent/50 shadow-sm flex items-center justify-between">
+                                 <div className="flex items-center gap-4">
+                                     <div className="p-3 rounded-xl bg-zen-accent/10 text-zen-accent"><SidebarIcon className="w-5 h-5" /></div>
+                                     <div>
+                                         <div className="text-sm font-bold text-zen-text">Restore Sidebar</div>
+                                         <div className="text-xs text-zen-muted">The sidebar is currently hidden</div>
+                                     </div>
+                                 </div>
+                                 <button onClick={toggleSidebarVisibility} className="px-4 py-2 bg-zen-accent text-white rounded-lg text-sm font-bold">Restore</button>
+                             </div>
+                        )}
+
+                        {/* API Key Section */}
+                        <div>
+                            <h3 className="text-xs font-bold text-zen-muted uppercase tracking-widest mb-5 pl-1">Connection</h3>
+                            <div className="p-5 rounded-2xl bg-zen-surface border border-zen-border/50 shadow-sm">
+                                <div className="flex items-center gap-4 mb-4">
+                                    <div className="p-3 rounded-xl bg-yellow-500/10 text-yellow-500"><Key className="w-5 h-5" /></div>
+                                    <div className="flex-1">
+                                        <div className="text-sm font-bold text-zen-text">Gemini API Key</div>
+                                        <div className="text-xs text-zen-muted">Required for AI features</div>
+                                    </div>
+                                    <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer" className="text-xs font-bold text-zen-accent hover:underline flex items-center gap-1">
+                                        Get Key <ExternalLink className="w-3 h-3" />
+                                    </a>
+                                </div>
+                                <input 
+                                    type="password" 
+                                    value={apiKey}
+                                    onChange={(e) => handleSaveKey(e.target.value)}
+                                    placeholder="Paste your API key here..."
+                                    className="w-full bg-zen-bg border border-zen-border rounded-xl px-4 py-3 outline-none focus:border-zen-accent text-sm font-mono text-zen-text placeholder-zen-muted/50"
+                                />
+                                <p className="text-[10px] text-zen-muted mt-2 pl-1">Your key is stored locally on your device.</p>
+                            </div>
+                        </div>
+
                         {/* Theme Section */}
                         <div>
                             <h3 className="text-xs font-bold text-zen-muted uppercase tracking-widest mb-5 pl-1">Visuals</h3>
-                            <div className="p-5 rounded-2xl bg-zen-surface border border-zen-border/50 shadow-sm">
+                            <div className="p-5 rounded-2xl bg-zen-surface border border-zen-border/50 shadow-sm mb-4">
                                 <div className="flex justify-between items-center mb-4">
                                     <div className="flex items-center gap-4">
                                         <div className="p-3 rounded-xl bg-blue-500/10 text-blue-400"><PaintBucket className="w-5 h-5" /></div>
@@ -214,6 +280,22 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
                                     ))}
                                 </div>
                             </div>
+
+                            {/* Liquid Glass Toggle */}
+                            {onToggleLiquidGlass && (
+                                <div className="flex items-center justify-between p-5 rounded-2xl bg-zen-surface border border-zen-border/50 shadow-sm">
+                                    <div className="flex items-center gap-4">
+                                        <div className="p-3 rounded-xl bg-purple-500/10 text-purple-400"><Droplets className="w-5 h-5" /></div>
+                                        <div>
+                                            <div className="text-sm font-bold text-zen-text">Liquid Glass UI</div>
+                                            <div className="text-xs text-zen-muted">Enable extreme glass-morphism overlay</div>
+                                        </div>
+                                    </div>
+                                    <button onClick={onToggleLiquidGlass} className={`w-11 h-6 rounded-full p-0.5 transition-colors relative ${isLiquidGlass ? 'bg-purple-500' : 'bg-zen-border'}`}>
+                                        <div className={`w-5 h-5 bg-white rounded-full shadow-md transition-transform ${isLiquidGlass ? 'translate-x-5' : 'translate-x-0'}`} />
+                                    </button>
+                                </div>
+                            )}
                         </div>
 
                         {/* Sidebar Apps */}
@@ -378,50 +460,84 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
                                 {currentUser.name.substring(0, 2).toUpperCase()}
                             </div>
                             <div>
-                                <h3 className="text-xl font-bold text-zen-text">{currentUser.name}</h3>
-                                <p className="text-zen-muted text-sm">Local Profile</p>
+                                <div className="text-2xl font-bold text-zen-text">{currentUser.name}</div>
+                                <div className="text-sm text-zen-muted">Active User</div>
                             </div>
                         </div>
-
-                        <div>
-                            <h3 className="text-xs font-bold text-zen-muted uppercase tracking-widest mb-4 pl-1">Switch Profile</h3>
-                            <div className="grid grid-cols-1 gap-3">
-                                {users.map(user => (
-                                    <button 
-                                        key={user.id}
-                                        onClick={() => onSwitchUser(user.id)}
-                                        className={`flex items-center gap-4 p-4 rounded-xl border transition-all ${currentUser.id === user.id ? 'bg-zen-accent/10 border-zen-accent shadow-md' : 'bg-zen-surface/30 border-zen-border/50 hover:bg-zen-surface'}`}
-                                    >
-                                        <div className={`w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold text-white ${user.avatarColor}`}>
-                                            {user.name.substring(0, 1)}
-                                        </div>
-                                        <div className="text-left">
-                                            <div className="font-bold text-sm text-zen-text">{user.name}</div>
-                                            {currentUser.id === user.id && <div className="text-[10px] text-zen-accent font-bold uppercase tracking-wider">Active</div>}
-                                        </div>
-                                    </button>
-                                ))}
-                            </div>
+                        
+                        <div className="space-y-4">
+                             <h3 className="text-xs font-bold text-zen-muted uppercase tracking-widest pl-1">Switch Profile</h3>
+                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                 {users.map(u => (
+                                     <button 
+                                        key={u.id}
+                                        onClick={() => onSwitchUser(u.id)}
+                                        className={`p-4 rounded-xl border flex items-center gap-3 transition-all ${currentUser.id === u.id ? 'bg-zen-surface border-zen-accent shadow-lg scale-[1.02]' : 'bg-zen-surface/40 border-zen-border hover:bg-zen-surface hover:border-zen-border/80'}`}
+                                     >
+                                         <div className={`w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold text-white ${u.avatarColor}`}>
+                                             {u.name.substring(0, 1)}
+                                         </div>
+                                         <div className="text-left">
+                                             <div className={`text-sm font-bold ${currentUser.id === u.id ? 'text-zen-text' : 'text-zen-muted'}`}>{u.name}</div>
+                                         </div>
+                                         {currentUser.id === u.id && <div className="ml-auto text-zen-accent"><Check className="w-5 h-5" /></div>}
+                                     </button>
+                                 ))}
+                                 
+                                 {isAddingUser ? (
+                                     <form onSubmit={handleAddUserSubmit} className="p-4 rounded-xl border border-zen-accent bg-zen-surface flex flex-col gap-3">
+                                         <input 
+                                            className="w-full bg-zen-bg border border-zen-border rounded-lg px-3 py-2 text-sm text-zen-text outline-none focus:border-zen-accent"
+                                            placeholder="Profile Name"
+                                            value={newUserName}
+                                            onChange={e => setNewUserName(e.target.value)}
+                                            autoFocus
+                                         />
+                                         <div className="flex gap-2">
+                                             <button type="submit" className="flex-1 bg-zen-accent text-white rounded-lg py-1.5 text-xs font-bold">Create</button>
+                                             <button type="button" onClick={() => setIsAddingUser(false)} className="flex-1 bg-zen-bg text-zen-muted hover:text-zen-text border border-zen-border rounded-lg py-1.5 text-xs font-bold">Cancel</button>
+                                         </div>
+                                     </form>
+                                 ) : (
+                                     <button onClick={() => setIsAddingUser(true)} className="p-4 rounded-xl border border-dashed border-zen-border hover:border-zen-accent hover:bg-zen-surface flex items-center justify-center gap-2 text-zen-muted hover:text-zen-text transition-all">
+                                         <Plus className="w-5 h-5" />
+                                         <span className="font-bold text-sm">Add Profile</span>
+                                     </button>
+                                 )}
+                             </div>
                         </div>
 
-                        <div className="border-t border-zen-border/50 pt-6">
-                            {isAddingUser ? (
-                                <form onSubmit={handleAddUserSubmit} className="flex gap-3 animate-fade-in">
+                        {/* Custom Backdrop */}
+                        <div className="pt-6 border-t border-zen-border/50">
+                            <h3 className="text-xs font-bold text-zen-muted uppercase tracking-widest mb-4 pl-1">Wallpaper</h3>
+                            <div className="flex gap-4 items-center">
+                                <div className="w-32 h-20 rounded-xl bg-zen-bg border border-zen-border overflow-hidden relative group">
+                                    {customBackdrop ? (
+                                        <img src={customBackdrop} className="w-full h-full object-cover" alt="Custom" />
+                                    ) : (
+                                        <div className="w-full h-full flex items-center justify-center text-zen-muted text-xs">None</div>
+                                    )}
+                                    {customBackdrop && (
+                                        <button onClick={() => setCustomBackdrop(null)} className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white">
+                                            <Trash2 className="w-5 h-5" />
+                                        </button>
+                                    )}
+                                </div>
+                                <div className="flex-1">
                                     <input 
-                                        autoFocus
-                                        className="flex-1 bg-zen-bg border border-zen-border rounded-xl px-4 py-3 outline-none focus:border-zen-accent text-zen-text"
-                                        placeholder="New profile name..."
-                                        value={newUserName}
-                                        onChange={e => setNewUserName(e.target.value)}
+                                        type="file" 
+                                        ref={fileInputRef} 
+                                        onChange={handleBackdropUpload} 
+                                        className="hidden" 
+                                        accept="image/*"
                                     />
-                                    <button type="submit" className="px-6 rounded-xl bg-zen-text text-zen-bg font-bold hover:opacity-90 transition-opacity">Create</button>
-                                    <button type="button" onClick={() => setIsAddingUser(false)} className="px-4 rounded-xl bg-zen-surface border border-zen-border hover:bg-red-500/10 hover:text-red-500 hover:border-red-500/50 transition-colors"><X className="w-5 h-5" /></button>
-                                </form>
-                            ) : (
-                                <button onClick={() => setIsAddingUser(true)} className="w-full py-3 rounded-xl border border-dashed border-zen-border hover:border-zen-accent hover:bg-zen-surface text-zen-muted hover:text-zen-text transition-colors font-medium flex items-center justify-center gap-2">
-                                    <Plus className="w-4 h-4" /> Add New Profile
-                                </button>
-                            )}
+                                    <button onClick={() => fileInputRef.current?.click()} className="px-4 py-2 bg-zen-surface border border-zen-border rounded-lg text-sm font-bold text-zen-text hover:bg-zen-bg transition-colors flex items-center gap-2">
+                                        <Upload className="w-4 h-4" />
+                                        Upload Image
+                                    </button>
+                                    <p className="text-[10px] text-zen-muted mt-2">Recommended: 1920x1080 or larger.</p>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 )}

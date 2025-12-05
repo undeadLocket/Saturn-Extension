@@ -6,7 +6,7 @@ import SidebarPanel from './components/SidebarPanel';
 import MessageBubble from './components/MessageBubble';
 import InputArea from './components/InputArea';
 import SettingsModal from './components/SettingsModal';
-import { Tab, Message, Role, SearchMode, Attachment, Theme, Bookmark, DownloadItem, UserProfile, Extension, BrowserState, CustomShortcut } from './types';
+import { Tab, Message, Role, SearchMode, Attachment, Theme, Bookmark, DownloadItem, UserProfile, Extension, BrowserState, CustomShortcut, HistoryItem } from './types';
 import { createNewTab, streamGeminiResponse, generateImage, generateVideo } from './services/geminiService';
 import { X } from 'lucide-react';
 
@@ -17,7 +17,8 @@ const DEFAULT_USER: UserProfile = {
   avatarColor: 'bg-red-600',
   enabledExtensions: [],
   enabledSidebarApps: ['notes', 'calculator', 'spotify', 'whatsapp', 'youtube', 'reddit', 'x'],
-  customShortcuts: []
+  customShortcuts: [],
+  isLiquidGlass: false
 };
 
 const DEFAULT_BROWSER_STATE: BrowserState = {
@@ -30,6 +31,14 @@ const DEFAULT_BROWSER_STATE: BrowserState = {
 
 const AVATAR_COLORS = ['bg-red-600', 'bg-blue-600', 'bg-green-600', 'bg-yellow-600', 'bg-purple-600', 'bg-pink-600', 'bg-indigo-600'];
 const GALAXY_IMG = "https://images.unsplash.com/photo-1534796636912-3b95b3ab5980?q=80&w=2000";
+
+// Helper component for Settings Icon
+const SettingsIcon = ({className}: {className?: string}) => (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+        <circle cx="12" cy="12" r="3"></circle>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+    </svg>
+);
 
 export default function App() {
   // --- User Management ---
@@ -66,10 +75,12 @@ export default function App() {
   const [activeTabId, setActiveTabId] = useState<string>('');
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
   const [downloads, setDownloads] = useState<DownloadItem[]>([]);
+  const [globalHistory, setGlobalHistory] = useState<HistoryItem[]>([]);
   
   // Sidebar State
   const [isSidebarOpen, setIsSidebarOpen] = useState(false); 
   const [activeSidebarApp, setActiveSidebarApp] = useState<string | null>(null);
+  const [isGXSidebarVisible, setIsGXSidebarVisible] = useState(true);
 
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [searchMode, setSearchMode] = useState<SearchMode>('normal');
@@ -78,6 +89,12 @@ export default function App() {
   const [customBackdrop, setCustomBackdrop] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const isFirstLoad = useRef(true);
+  
+  // Scroll to specific message state
+  const [scrollToMessageId, setScrollToMessageId] = useState<string | null>(null);
+  
+  // Abort Controller for stopping generation
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   // --- Persistence & User Switching ---
   useEffect(() => {
@@ -112,6 +129,7 @@ export default function App() {
 
              setBookmarks(data.bookmarks || []);
              setDownloads(data.downloads || []);
+             setGlobalHistory(data.globalHistory || []);
              setCustomBackdrop(data.customBackdrop || null);
              setCurrentTheme(currentUser.theme);
          } else {
@@ -126,6 +144,7 @@ export default function App() {
              setActiveTabId(initialId);
              setBookmarks([]);
              setDownloads([]);
+             setGlobalHistory([]);
              setCustomBackdrop(null);
              setCurrentTheme(currentUser.theme);
          }
@@ -142,9 +161,9 @@ export default function App() {
       }
       const userId = currentUser.id;
       const storageKey = `deepsearch_data_${userId}`;
-      const dataToSave = { tabs, activeTabId, bookmarks, downloads, customBackdrop };
+      const dataToSave = { tabs, activeTabId, bookmarks, downloads, customBackdrop, globalHistory };
       localStorage.setItem(storageKey, JSON.stringify(dataToSave));
-  }, [tabs, activeTabId, bookmarks, downloads, customBackdrop, currentUser.id]);
+  }, [tabs, activeTabId, bookmarks, downloads, customBackdrop, globalHistory, currentUser.id]);
 
   useEffect(() => {
       localStorage.setItem('deepsearch_users', JSON.stringify(users));
@@ -174,7 +193,15 @@ export default function App() {
             document.documentElement.classList.add('dark');
         }
     }
-  }, [currentTheme, isIncognito]);
+    
+    // Liquid Glass Logic
+    if (currentUser.isLiquidGlass) {
+        document.documentElement.classList.add('liquid-glass');
+    } else {
+        document.documentElement.classList.remove('liquid-glass');
+    }
+
+  }, [currentTheme, isIncognito, currentUser.isLiquidGlass]);
 
   const toggleIncognito = () => {
       const newState = !isIncognito;
@@ -186,13 +213,35 @@ export default function App() {
       }
   };
 
+  const handleToggleLiquidGlass = () => {
+      const newState = !currentUser.isLiquidGlass;
+      const updatedUser = { ...currentUser, isLiquidGlass: newState };
+      setCurrentUser(updatedUser);
+      setUsers(prev => prev.map(u => u.id === updatedUser.id ? updatedUser : u));
+  };
+
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
 
   useEffect(() => {
-    scrollToBottom();
-  }, [tabs]);
+    // If we have a target message to scroll to
+    if (scrollToMessageId) {
+        setTimeout(() => {
+            const element = document.getElementById(scrollToMessageId);
+            if (element) {
+                element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                // Flash effect for visibility
+                element.classList.add('ring-2', 'ring-zen-accent', 'ring-offset-2');
+                setTimeout(() => element.classList.remove('ring-2', 'ring-zen-accent', 'ring-offset-2'), 2000);
+            }
+            setScrollToMessageId(null);
+        }, 300); // Slight delay for rendering
+    } else if (tabs.find(t => t.id === activeTabId)?.messages.some(m => m.isStreaming)) {
+        // Only auto-scroll if streaming new content
+        scrollToBottom();
+    }
+  }, [tabs, activeTabId, scrollToMessageId]);
 
   const handleToggleHistory = () => {
       if (activeSidebarApp) setActiveSidebarApp(null);
@@ -201,12 +250,10 @@ export default function App() {
 
   const handleOpenApp = (appId: string) => {
       // Apps that should open in the sidebar panel
-      const sidebarWidgets = ['notes', 'calculator', 'twitch'];
+      const sidebarWidgets = ['notes', 'calculator', 'twitch', 'spotify', 'whatsapp'];
       
       // Apps that should open in a new browser tab
       const externalLinks: Record<string, string> = {
-          'spotify': 'https://open.spotify.com',
-          'whatsapp': 'https://web.whatsapp.com',
           'reddit': 'https://www.reddit.com',
           'x': 'https://x.com',
           'youtube': 'https://www.youtube.com'
@@ -247,7 +294,8 @@ export default function App() {
           avatarColor: AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)],
           enabledExtensions: [],
           enabledSidebarApps: ['notes', 'calculator', 'spotify', 'whatsapp', 'youtube', 'reddit', 'x'],
-          customShortcuts: []
+          customShortcuts: [],
+          isLiquidGlass: false
       };
       setUsers(prev => [...prev, newUser]);
       setCurrentUser(newUser);
@@ -348,6 +396,14 @@ export default function App() {
     setIsSidebarOpen(false);
   };
 
+  const handleJumpToMessage = (tabId: string, messageId: string) => {
+      if (activeTabId !== tabId) {
+          setActiveTabId(tabId);
+      }
+      setScrollToMessageId(messageId);
+      setIsSidebarOpen(false);
+  };
+
   const handleNavigate = (url: string) => {
       const currentTabId = activeTabId;
       let finalUrl = url.trim();
@@ -377,6 +433,18 @@ export default function App() {
           }
       } catch (e) { console.warn("URL parse failed", e); }
 
+      // Persistent History
+      if (!isIncognito) {
+        const historyItem: HistoryItem = {
+            id: `visit-${Date.now()}`,
+            title: finalUrl,
+            url: finalUrl,
+            timestamp: Date.now(),
+            type: 'visit'
+        };
+        setGlobalHistory(prev => [historyItem, ...prev].slice(0, 500));
+      }
+
       setTabs(prev => prev.map(tab => {
           if (tab.id === currentTabId) {
               const currentState = tab.browserState;
@@ -402,8 +470,20 @@ export default function App() {
   const handleExitIframe = () => {
      setTabs(prev => prev.map(tab => tab.id === activeTabId ? { ...tab, browserState: { ...tab.browserState, isOpen: false } } : tab));
   };
+  
+  const handleStopGeneration = () => {
+      if (abortControllerRef.current) {
+          abortControllerRef.current.abort();
+          abortControllerRef.current = null;
+      }
+  };
 
   const handleSendMessage = async (text: string, attachment?: Attachment, modeOverride?: SearchMode) => {
+    // Reset any previous controller
+    if (abortControllerRef.current) abortControllerRef.current.abort();
+    abortControllerRef.current = new AbortController();
+    const signal = abortControllerRef.current.signal;
+
     const currentTabId = activeTabId;
     const effectiveMode = modeOverride || searchMode;
     const trimmedText = text.trim();
@@ -414,7 +494,19 @@ export default function App() {
         return;
     }
     
-    const userMsg: Message = { id: Date.now().toString(), role: Role.USER, content: text, timestamp: Date.now(), attachment: attachment };
+    // Persistent History (Query)
+    if (!isIncognito && trimmedText) {
+        const historyItem: HistoryItem = {
+            id: `search-${Date.now()}`,
+            title: trimmedText.slice(0, 60),
+            url: `query://${trimmedText}`,
+            timestamp: Date.now(),
+            type: 'search'
+        };
+        setGlobalHistory(prev => [historyItem, ...prev].slice(0, 500));
+    }
+
+    const userMsg: Message = { id: `msg-${Date.now()}-user`, role: Role.USER, content: text, timestamp: Date.now(), attachment: attachment };
 
     setTabs(prev => prev.map(tab => {
       if (tab.id === currentTabId) {
@@ -425,7 +517,7 @@ export default function App() {
       return tab;
     }));
 
-    const botMsgId = (Date.now() + 1).toString();
+    const botMsgId = `msg-${Date.now()}-bot`;
     const botMsg: Message = { id: botMsgId, role: Role.MODEL, content: '', timestamp: Date.now(), isStreaming: true };
 
     setTabs(prev => prev.map(tab => tab.id === currentTabId ? { ...tab, messages: [...tab.messages, botMsg] } : tab));
@@ -461,10 +553,13 @@ export default function App() {
             },
             () => {
               setTabs(prev => prev.map(tab => tab.id === currentTabId ? { ...tab, messages: tab.messages.map(msg => msg.id === botMsgId ? { ...msg, isStreaming: false } : msg) } : tab));
+              abortControllerRef.current = null;
             },
             (error) => {
               setTabs(prev => prev.map(tab => tab.id === currentTabId ? { ...tab, messages: tab.messages.map(msg => msg.id === botMsgId ? { ...msg, content: msg.content + `\n\n*[Error: ${error.message}]*`, isStreaming: false } : msg) } : tab));
-            }
+              abortControllerRef.current = null;
+            },
+            signal
         );
     }
   };
@@ -474,7 +569,10 @@ export default function App() {
   const isIframeOpen = browserState?.isOpen && browserState?.url;
   
   const starField = useMemo(() => {
+      // Don't render stars in liquid glass mode to keep it clean, or modify if desired.
+      if (currentUser.isLiquidGlass) return null;
       if (currentTheme !== 'blackbox' && currentTheme !== 'galaxy') return null;
+      
       const stars = Array.from({ length: currentTheme === 'galaxy' ? 20 : 50 }).map((_, i) => (
           <div key={`star-${i}`} className="star" style={{
               top: `${Math.random() * 100}%`,
@@ -492,19 +590,19 @@ export default function App() {
            }} />
       ));
       return <div className="cosmic-stars">{stars}{fallingStars}</div>;
-  }, [currentTheme]);
+  }, [currentTheme, currentUser.isLiquidGlass]);
 
 
   return (
     <div 
         className="flex h-[100dvh] bg-zen-bg text-zen-text font-sans overflow-hidden transition-colors duration-500 bg-cover bg-center relative"
         style={
-            customBackdrop ? { backgroundImage: `url(${customBackdrop})` } :
-            currentTheme === 'galaxy' ? { backgroundImage: `url(${GALAXY_IMG})` } :
+            customBackdrop && !currentUser.isLiquidGlass ? { backgroundImage: `url(${customBackdrop})` } :
+            currentTheme === 'galaxy' && !currentUser.isLiquidGlass ? { backgroundImage: `url(${GALAXY_IMG})` } :
             {}
         }
     >
-      {!customBackdrop && currentTheme !== 'blackbox' && currentTheme !== 'galaxy' && (
+      {!customBackdrop && currentTheme !== 'blackbox' && currentTheme !== 'galaxy' && !currentUser.isLiquidGlass && (
           <div className="mesh-bg">
               <div className={`mesh-blob w-[600px] h-[600px] top-[-200px] left-[-200px] ${
                   currentTheme === 'charcoal-cosmic' ? 'bg-orange-600/15' : 'bg-zen-accent/20'
@@ -515,7 +613,7 @@ export default function App() {
           </div>
       )}
       {!customBackdrop && starField}
-      {(customBackdrop || currentTheme === 'galaxy') && <div className="absolute inset-0 bg-black/30 backdrop-blur-[1px] pointer-events-none z-0" />}
+      {(customBackdrop || currentTheme === 'galaxy') && !currentUser.isLiquidGlass && <div className="absolute inset-0 bg-black/30 backdrop-blur-[1px] pointer-events-none z-0" />}
 
       <GXSidebar 
          onNewTab={handleNewTab}
@@ -526,6 +624,8 @@ export default function App() {
          onOpenApp={handleOpenApp}
          enabledApps={currentUser.enabledSidebarApps || []}
          customShortcuts={currentUser.customShortcuts || []}
+         isVisible={isGXSidebarVisible}
+         toggleVisibility={() => setIsGXSidebarVisible(!isGXSidebarVisible)}
       />
 
       <HistoryDrawer 
@@ -536,12 +636,17 @@ export default function App() {
          onSelectTab={(id) => { setActiveTabId(id); setIsSidebarOpen(false); }}
          bookmarks={bookmarks}
          onSelectBookmark={(b) => handleLoadHistory(b.query)}
+         history={globalHistory}
+         onClearHistory={() => setGlobalHistory([])}
+         isSidebarVisible={isGXSidebarVisible}
+         onJumpToMessage={handleJumpToMessage}
       />
 
       <SidebarPanel 
         isOpen={!!activeSidebarApp}
         appId={activeSidebarApp}
         onClose={() => setActiveSidebarApp(null)}
+        isSidebarVisible={isGXSidebarVisible}
       />
 
       <div className="flex-1 flex flex-col min-w-0 z-10 relative h-full transition-all duration-500">
@@ -569,6 +674,12 @@ export default function App() {
             // Shortcuts
             onAddCustomShortcut={handleAddCustomShortcut}
             onDeleteCustomShortcut={handleDeleteCustomShortcut}
+            // Sidebar Visibility
+            isSidebarVisible={isGXSidebarVisible}
+            toggleSidebarVisibility={() => setIsGXSidebarVisible(!isGXSidebarVisible)}
+            // Liquid Glass
+            isLiquidGlass={currentUser.isLiquidGlass}
+            onToggleLiquidGlass={handleToggleLiquidGlass}
           />
 
           <div className="flex flex-col flex-1 overflow-hidden relative h-full transition-all duration-300">
@@ -592,7 +703,7 @@ export default function App() {
                     </div>
                 ) : (
                     <>
-                        <div className="absolute inset-0 overflow-y-auto scroll-smooth pb-56 custom-scrollbar">
+                        <div className="absolute inset-0 overflow-y-auto scroll-smooth pb-96 custom-scrollbar">
                             <div className="max-w-6xl mx-auto w-full px-8 pt-16 min-h-full flex flex-col">
                             {!activeTab?.messages.length ? (
                                 <div className="flex-1 flex flex-col items-center justify-center animate-slide-up">
@@ -634,10 +745,23 @@ export default function App() {
                             )}
                             </div>
                         </div>
-                        <div className="absolute bottom-0 left-0 right-0 p-6 pb-12 z-20 bg-gradient-to-t from-zen-bg via-zen-bg/90 to-transparent pointer-events-none">
+                        {/* Top Right Settings Button */}
+                        <div className="absolute top-4 right-4 z-50">
+                             <button
+                                onClick={() => setIsSettingsOpen(true)}
+                                className="w-10 h-10 rounded-full flex items-center justify-center bg-zen-surface text-zen-muted hover:text-zen-text border border-zen-border hover:bg-zen-bg transition-all shadow-lg backdrop-blur-md"
+                                title="Settings"
+                             >
+                                 <SettingsIcon className="w-5 h-5" />
+                             </button>
+                        </div>
+                        
+                        <div className="absolute bottom-0 left-0 right-0 p-6 pb-12 z-20 bg-gradient-to-t from-zen-bg via-zen-bg/80 to-transparent pointer-events-none">
                         <div className="pointer-events-auto max-w-6xl mx-auto">
                             <InputArea 
+                                key={activeTabId} // Forces input to reset on tab switch
                                 onSend={(text, attach) => handleSendMessage(text, attach)}
+                                onStop={handleStopGeneration}
                                 disabled={activeTab?.messages[activeTab.messages.length - 1]?.isStreaming || false}
                                 mode={searchMode}
                                 setMode={setSearchMode}

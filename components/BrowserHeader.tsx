@@ -1,6 +1,6 @@
 
 import React, { useState, useEffect, useRef } from 'react';
-import { ArrowLeft, ArrowRight, RotateCw, Lock, Star, MoreVertical, ShieldCheck, Download, User as UserIcon, Plus, FileText, Image as ImageIcon, Video, Puzzle, Check, X, Trash2, Globe, ShieldAlert } from 'lucide-react';
+import { ArrowLeft, ArrowRight, RotateCw, Lock, Star, MoreVertical, ShieldCheck, Download, User as UserIcon, Plus, FileText, Image as ImageIcon, Video, Puzzle, Check, X, Trash2, Globe, ShieldAlert, Settings } from 'lucide-react';
 import { Tab, DownloadItem, UserProfile, Extension } from '../types';
 
 interface BrowserHeaderProps {
@@ -441,11 +441,13 @@ const BrowserHeader: React.FC<BrowserHeaderProps> = ({
             )}
         </div>
 
+        {/* Top Right Settings Button */}
         <button 
             onClick={onOpenSettings}
             className="p-2 hover:bg-zen-surface rounded-full text-zen-muted hover:text-zen-text transition-colors"
+            title="Settings"
         >
-            <MoreVertical className="w-4 h-4" />
+            <Settings className="w-4 h-4" />
         </button>
 
         {/* User Profile & Switcher */}

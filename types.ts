@@ -17,6 +17,7 @@ export interface Attachment {
   preview: string;
   base64: string; // Raw base64 data without prefix
   mimeType: string;
+  name?: string;
 }
 
 export interface GeneratedMedia {
@@ -75,6 +76,7 @@ export interface Extension {
   description: string;
   icon: string; // Emoji or icon name
   instruction: string; // The system prompt injection
+  widgets?: { type: string; content: string }[];
 }
 
 export interface CustomShortcut {
@@ -92,6 +94,7 @@ export interface UserProfile {
   enabledExtensions: string[];
   enabledSidebarApps: string[];
   customShortcuts: CustomShortcut[];
+  isLiquidGlass?: boolean;
 }
 
 export interface ChatState {
@@ -99,4 +102,12 @@ export interface ChatState {
   activeTabId: string;
   isSidebarOpen: boolean;
   searchMode: SearchMode;
+}
+
+export interface HistoryItem {
+  id: string;
+  title: string;
+  url: string;
+  timestamp: number;
+  type: 'search' | 'visit';
 }
